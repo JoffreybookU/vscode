@@ -80,6 +80,7 @@ export namespace PromptHeaderAttributes {
 	export const license = 'license';
 	export const compatibility = 'compatibility';
 	export const metadata = 'metadata';
+	export const skills = 'skills';
 	export const agents = 'agents';
 	export const userInvokable = 'user-invokable';
 	export const userInvocable = 'user-invocable';
@@ -215,6 +216,27 @@ export class PromptHeader {
 				}
 			}
 			return tools;
+		}
+		return undefined;
+	}
+
+	public get skills(): string[] | undefined {
+		const skillsAttribute = this._parsedHeader.attributes.find(attr => attr.key === PromptHeaderAttributes.skills);
+		if (!skillsAttribute) {
+			return undefined;
+		}
+		let value = skillsAttribute.value;
+		if (value.type === 'scalar') {
+			value = parseCommaSeparatedList(value);
+		}
+		if (value.type === 'sequence') {
+			const skills: string[] = [];
+			for (const item of value.items) {
+				if (item.type === 'scalar' && item.value) {
+					skills.push(item.value);
+				}
+			}
+			return skills;
 		}
 		return undefined;
 	}

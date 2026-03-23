@@ -782,6 +782,7 @@ export class PromptsService extends Disposable implements IPromptsService {
 				if (target === Target.Claude && tools) {
 					tools = mapClaudeTools(tools);
 				}
+				const skills = ast.header.skills;
 
 				// Parse hooks from the frontmatter if present
 				let hooks: ChatRequestHooks | undefined;
@@ -793,7 +794,7 @@ export class PromptsService extends Disposable implements IPromptsService {
 					hooks = parseSubagentHooksFromYaml(hooksRaw, workspaceRootUri, userHome, target);
 				}
 
-				return { uri, name, description, model, tools, handOffs, argumentHint, target, visibility, agents, hooks, agentInstructions, source };
+				return { uri, name, description, model, tools, handOffs, argumentHint, target, visibility, agents, skills, hooks, agentInstructions, source };
 			})
 		);
 

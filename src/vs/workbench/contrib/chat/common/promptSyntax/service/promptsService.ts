@@ -234,6 +234,12 @@ export interface ICustomAgent {
 	readonly agents?: readonly string[];
 
 	/**
+	 * Skills to pre-load into the agent's context.
+	 * When specified, only these skills are shown and their content is auto-injected.
+	 */
+	readonly skills?: readonly string[];
+
+	/**
 	 * Lifecycle hooks scoped to this subagent.
 	 */
 	readonly hooks?: ChatRequestHooks;

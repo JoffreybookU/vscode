@@ -65,6 +65,7 @@ export class ComputeAutomaticInstructions {
 		private readonly _modeKind: ChatModeKind,
 		private readonly _enabledTools: UserSelectedTools | undefined,
 		private readonly _enabledSubagents: (readonly string[]) | undefined,
+		private readonly _enabledSkills: (readonly string[]) | undefined,
 		private readonly _sessionResource: URI | undefined,
 		@IPromptsService private readonly _promptsService: IPromptsService,
 		@ILogService public readonly _logService: ILogService,
@@ -281,7 +282,7 @@ export class ComputeAutomaticInstructions {
 		return undefined;
 	}
 
-	private async _getCustomizationsIndex(instructionFiles: readonly IPromptPath[], _existingVariables: ChatRequestVariableSet, telemetryEvent: InstructionsCollectionEvent, token: CancellationToken): Promise<IPromptTextVariableEntry | undefined> {
+	private async _getCustomizationsIndex(instructionFiles: readonly IPromptPath[], existingVariables: ChatRequestVariableSet, telemetryEvent: InstructionsCollectionEvent, token: CancellationToken): Promise<IPromptTextVariableEntry | undefined> {
 		const readTool = this._getTool('readFile');
 		const runSubagentTool = this._getTool(VSCodeToolReference.runSubagent);
 
@@ -348,7 +349,7 @@ export class ComputeAutomaticInstructions {
 			// Also filter out the troubleshoot skill when the feature flags are disabled
 			const isDebugLogEnabled = this._configurationService.getValue<boolean>(AGENT_DEBUG_LOG_ENABLED_SETTING);
 			const isFileLoggingEnabled = this._configurationService.getValue<boolean>(AGENT_DEBUG_LOG_FILE_LOGGING_ENABLED_SETTING);
-			const modelInvocableSkills = agentSkills?.filter(skill => {
+			let modelInvocableSkills = agentSkills?.filter(skill => {
 				if (skill.disableModelInvocation) {
 					return false;
 				}
@@ -360,6 +361,18 @@ export class ComputeAutomaticInstructions {
 				}
 				return true;
 			});
+
+			// When the agent specifies a `skills:` list, filter to only those skills
+			// and pre-load their content as variable entries so the model doesn't need readFile.
+			if (this._enabledSkills && modelInvocableSkills) {
+				const enabledSet = new Set(this._enabledSkills);
+				const preloadSkills = modelInvocableSkills.filter(skill => enabledSet.has(skill.name));
+				for (const skill of preloadSkills) {
+					existingVariables.add(toPromptFileVariableEntry(skill.uri, PromptFileVariableKind.Instruction, localize('instruction.skill.preloaded', 'Pre-loaded skill \'{0}\'', skill.name), true));
+				}
+				modelInvocableSkills = preloadSkills;
+			}
+
 			if (modelInvocableSkills && modelInvocableSkills.length > 0) {
 				const useSkillAdherencePrompt = this._configurationService.getValue(PromptsConfig.USE_SKILL_ADHERENCE_PROMPT);
 				entries.push('<skills>');

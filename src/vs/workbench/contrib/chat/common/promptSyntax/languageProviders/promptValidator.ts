@@ -225,6 +225,7 @@ export class PromptValidator {
 					this.validateModel(attributes, ChatModeKind.Agent, report);
 					this.validateHandoffs(attributes, report);
 					await this.validateAgentsAttribute(attributes, header, report);
+					await this.validateSkillsAttribute(attributes, report);
 					this.validateGithubPermissions(attributes, report);
 				} else if (target === Target.Claude) {
 					this.validateClaudeAttributes(attributes, report);
@@ -863,6 +864,35 @@ export class PromptValidator {
 			const tools = header.tools;
 			if (tools && !tools.includes(SpecedToolAliases.agent)) {
 				report(toMarker(localize('promptValidator.agentsRequiresAgentTool', "When 'agents' and 'tools' are specified, the 'agent' tool must be included in the 'tools' attribute."), attribute.value.range, MarkerSeverity.Warning));
+			}
+		}
+	}
+
+	private async validateSkillsAttribute(attributes: IHeaderAttribute[], report: (markers: IMarkerData) => void): Promise<undefined> {
+		const attribute = attributes.find(attr => attr.key === PromptHeaderAttributes.skills);
+		if (!attribute) {
+			return;
+		}
+		let value = attribute.value;
+		if (value.type === 'scalar') {
+			value = parseCommaSeparatedList(value as IScalarValue);
+		}
+		if (value.type !== 'sequence') {
+			report(toMarker(localize('promptValidator.skillsMustBeArrayOrString', "The 'skills' attribute must be an array or a comma separated string."), attribute.value.range, MarkerSeverity.Error));
+			return;
+		}
+
+		// Collect available skill names
+		const skills = await this.promptsService.findAgentSkills(CancellationToken.None);
+		const availableSkillNames = new Set<string>(skills?.map(skill => skill.name) ?? []);
+
+		for (const item of value.items) {
+			if (item.type !== 'scalar') {
+				report(toMarker(localize('promptValidator.eachSkillMustBeString', "Each skill name in the 'skills' attribute must be a string."), item.range, MarkerSeverity.Error));
+			} else if (item.value) {
+				if (!availableSkillNames.has(item.value)) {
+					report(toMarker(localize('promptValidator.skillNotFound', "Unknown skill '{0}'.", item.value), item.range, MarkerSeverity.Warning));
+				}
 			}
 		}
 	}
